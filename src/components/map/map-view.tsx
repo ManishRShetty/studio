@@ -1,9 +1,13 @@
+
 'use client';
 
-import { Map, AdvancedMarker, Pin } from '@vis.gl/react-google-maps';
+import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
 import type { Ambulance, Hospital, TrafficLight } from '@/lib/types';
 import { Ambulance as AmbulanceIcon, Hospital as HospitalIcon, Loader2 } from 'lucide-react';
 import { TrafficLightIcon } from '@/components/icons/traffic-light-icon';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 interface MapViewProps {
   ambulances: Ambulance[];
@@ -12,72 +16,71 @@ interface MapViewProps {
   loading: boolean;
 }
 
-const mapStyles = [
-  { elementType: 'geometry', stylers: [{ color: '#f0f8ff' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#ffffff' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#746855' }] },
-  { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#6a7280' }] },
-  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#6a7280' }] },
-  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#e5e7eb' }] },
-  { featureType: 'poi.park', elementType: 'labels.text.fill', stylers: [{ color: '#6b9a76' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#ffffff' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#e5e7eb' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#d1d5db' }] },
-  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#c7cdd4' }] },
-  { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#e2e8f0' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#a2d7f5' }] },
-  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#60a5fa' }] },
-];
+const createIcon = (iconComponent: React.ReactElement) => {
+    return L.divIcon({
+        html: renderToStaticMarkup(iconComponent),
+        className: 'bg-transparent border-none',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+    });
+};
+
+const ambulanceMarkerIcon = createIcon(
+    <div className="p-2 bg-primary rounded-full shadow-lg animate-pulse">
+        <AmbulanceIcon className="h-6 w-6 text-primary-foreground" />
+    </div>
+);
+
+const hospitalMarkerIcon = createIcon(
+     <div className="p-2 bg-red-600 rounded-full shadow-lg">
+        <HospitalIcon className="h-5 w-5 text-white" />
+    </div>
+);
 
 export function MapView({ ambulances, trafficLights, hospitals, loading }: MapViewProps) {
-  const defaultCenter = { lat: 40.730610, lng: -73.935242 }; // NYC
+  const defaultCenter: [number, number] = [40.730610, -73.935242]; // NYC
+
+  if (typeof window === 'undefined') {
+    return null;
+  }
 
   return (
     <>
-      <Map
-        defaultCenter={defaultCenter}
-        defaultZoom={12}
-        mapId="clearpath-map-main"
-        fullscreenControl={false}
-        streetViewControl={false}
-        mapTypeControl={false}
-        styles={mapStyles}
-        className="transition-all duration-500"
-      >
+      <MapContainer center={defaultCenter} zoom={12} scrollWheelZoom={true} style={{ height: '100%', width: '100%' }}>
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
         {hospitals.map((hospital) => (
-          <AdvancedMarker
+          <Marker
             key={hospital.id}
-            position={{ lat: hospital.location.latitude, lng: hospital.location.longitude }}
-            title={hospital.name}
+            position={[hospital.location.latitude, hospital.location.longitude]}
+            icon={hospitalMarkerIcon}
           >
-             <Pin background={'#DC2626'} glyphColor={'#FFFFFF'} borderColor={'#DC2626'}>
-                <HospitalIcon className="h-5 w-5" />
-             </Pin>
-          </AdvancedMarker>
+             <Popup>{hospital.name}</Popup>
+          </Marker>
         ))}
         {trafficLights.map((light) => (
-          <AdvancedMarker
+           <Marker
             key={light.id}
-            position={{ lat: light.location.latitude, lng: light.location.longitude }}
-            title={light.intersectionName}
+            position={[light.location.latitude, light.location.longitude]}
+            icon={createIcon(<TrafficLightIcon status={light.status} className="w-8 h-8"/>)}
           >
-            <TrafficLightIcon status={light.status} className="w-8 h-8"/>
-          </AdvancedMarker>
+            <Popup>{light.intersectionName}</Popup>
+          </Marker>
         ))}
         {ambulances.map((ambulance) => (
-          <AdvancedMarker
+          <Marker
             key={ambulance.id}
-            position={{ lat: ambulance.location.latitude, lng: ambulance.location.longitude }}
-            title={`Ambulance ${ambulance.vehicleId}`}
+            position={[ambulance.location.latitude, ambulance.location.longitude]}
+            icon={ambulanceMarkerIcon}
           >
-            <div className="p-2 bg-primary rounded-full shadow-lg animate-pulse">
-                <AmbulanceIcon className="h-6 w-6 text-primary-foreground" />
-            </div>
-          </AdvancedMarker>
+             <Popup>Ambulance {ambulance.vehicleId}</Popup>
+          </Marker>
         ))}
-      </Map>
+      </MapContainer>
       {loading && (
-        <div className="absolute inset-0 bg-background/50 flex items-center justify-center z-20">
+        <div className="absolute inset-0 bg-background/50 flex items-center justify-center z-[1001]">
             <Loader2 className="h-12 w-12 animate-spin text-primary" />
             <p className="ml-4 text-lg font-semibold">Loading Map Data...</p>
         </div>
