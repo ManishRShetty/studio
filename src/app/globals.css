@@ -78,14 +78,3 @@
     @apply bg-background text-foreground;
   }
 }
-
-.leaflet-popup-content-wrapper {
-    @apply rounded-md border bg-card text-card-foreground shadow-sm;
-}
-.leaflet-popup-tip {
-    @apply bg-card;
-}
-.leaflet-popup-close-button {
-    @apply text-foreground;
-}
-
